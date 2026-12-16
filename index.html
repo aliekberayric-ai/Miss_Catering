@@ -24,23 +24,64 @@
 
   <script type="module">
     import { loadSiteData, pickLang } from "./assets/js/data.js";
+    import { getLang } from "./assets/js/i18n.js";
 
     const data = await loadSiteData();
-    const sections = data.homeSections || [];
     const grid = document.querySelector("#home-sections");
-
-    grid.innerHTML = sections.map(item => `
-      <article class="premium-home-card">
-        <div class="premium-home-image">
-          <img src="${item.image || ""}" alt="${pickLang(item.title)}">
-        </div>
-        <div class="premium-home-content">
-          <h3>${pickLang(item.title)}</h3>
-          <p>${pickLang(item.text)}</p>
-          <a class="btn btn-primary" href="${item.link || '#'}">${pickLang(item.button)}</a>
-        </div>
-      </article>
-    `).join("");
+    const lang = getLang();
+    const labels = ({de:{close:'Schließen',more:'Mehr erfahren',link:'Weitere Informationen',empty:'Weitere Inhalte folgen.'},en:{close:'Close',more:'Learn more',link:'More information',empty:'More content coming soon.'},tr:{close:'Kapat',more:'Daha fazla bilgi',link:'Ayrıntılı bilgi',empty:'Yeni içerikler yakında.'}})[lang] || {};
+    const make = (tag, cls, text) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text != null) el.textContent = text;
+      return el;
+    };
+    function safeUrl(value) {
+      if (!value || value === '#') return '';
+      try {
+        const url = new URL(value, document.baseURI);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+      } catch { return ''; }
+    }
+    const dialog = make('dialog','home-info-dialog');
+    const close = make('button','btn btn-secondary',labels.close);
+    close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    const body = make('div','home-info-body');
+    dialog.append(close,body);
+    dialog.setAttribute('aria-labelledby','home-info-title');
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => { if(event.target === dialog) { const r = dialog.getBoundingClientRect(); if(event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } });
+    function openPopup(item) {
+      body.replaceChildren();
+      const title = make('h2','',pickLang(item.title));
+      title.id = 'home-info-title';
+      body.append(title);
+      const url = safeUrl(item.popup?.image || item.image);
+      if(url) {const image = make('img','home-info-image'); image.src = url; image.alt = ''; body.append(image);}
+      body.append(make('p','formatted-text',pickLang(item.popup?.text) || pickLang(item.text)));
+      const link = safeUrl(item.link);
+      if(link) { const a = make('a','btn btn-primary',labels.link); a.href = link; body.append(a); }
+      dialog.showModal();
+    }
+    const sections = Array.isArray(data.homeSections) ? data.homeSections : [];
+    for (const item of sections) {
+      const card = make('article','premium-home-card');
+      const imageBox = make('div','premium-home-image');
+      const url = safeUrl(item.image);
+      if(url) {const image = make('img'); image.src = url; image.alt = ''; imageBox.append(image); card.append(imageBox);}
+      const content = make('div','premium-home-content');
+      content.append(make('h3','',pickLang(item.title)),make('p','formatted-text',pickLang(item.text)));
+      const label = pickLang(item.button) || labels.more;
+      if (item.popup?.enabled || !safeUrl(item.link)) {
+        const button = make('button','btn btn-primary',label); button.type = 'button';
+        button.addEventListener('click', () => openPopup(item)); content.append(button);
+      } else {
+        const a = make('a','btn btn-primary',label); a.href = safeUrl(item.link); content.append(a);
+      }
+      card.append(content); grid.append(card);
+    }
+    if (!sections.length) grid.append(make('p','formatted-text',labels.empty));
   </script>
 </body>
 </html>
