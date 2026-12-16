@@ -28,9 +28,10 @@
     document.querySelector("#page-title").textContent = t("aboutTitle") || "Über uns";
 
     const data = await loadSiteData();
-    document.querySelector("#about-box").innerHTML = `
-      <p class="formatted-text">${pickLang(data.about) || ""}</p>
-    `;
+    const paragraph = document.createElement("p");
+    paragraph.className = "formatted-text";
+    paragraph.textContent = pickLang(data.about) || "";
+    document.querySelector("#about-box").replaceChildren(paragraph);
   </script>
 </body>
 </html>
