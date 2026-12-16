@@ -232,6 +232,17 @@ function homeCardTemplate(item = {}, index = 0) {
             : ''
         }
       </div>
+
+      <details>
+        <summary>Info-Popup bearbeiten</summary>
+        <label><input type="checkbox" data-field="popup-enabled" ${item.popup?.enabled ? 'checked' : ''}> Button öffnet Info-Popup</label>
+        <div class="admin-grid">
+          ${['de','en','tr'].map(lang => `<textarea rows="6" data-field="popup-${lang}" placeholder="Popup-Information ${lang.toUpperCase()}">${escapeHtml(item.popup?.text?.[lang] || '')}</textarea>`).join('')}
+          <input type="text" data-field="popup-image" placeholder="Popup-Bild-URL (optional)" value="${escapeHtml(item.popup?.image || '')}">
+          <label>Popup-Bild hochladen <input type="file" data-field="popup-image-file" accept="image/*"></label>
+        </div>
+        <p>Ohne eigenes Popup-Bild wird das Kachelbild verwendet. Der vorhandene Link erscheint im Popup.</p>
+      </details>
     </article>
   `;
 }
@@ -333,6 +344,11 @@ function collectHomeSectionsFromDom() {
       de: card.querySelector('[data-field="button-de"]')?.value || '',
       en: card.querySelector('[data-field="button-en"]')?.value || '',
       tr: card.querySelector('[data-field="button-tr"]')?.value || ''
+    },
+    popup: {
+      enabled: !!card.querySelector('[data-field="popup-enabled"]')?.checked,
+      text: Object.fromEntries(['de','en','tr'].map(lang => [lang, card.querySelector('[data-field="popup-' + lang + '"]')?.value || ''])),
+      image: card.querySelector('[data-field="popup-image"]')?.value || ''
     },
     link: card.querySelector('[data-field="link"]')?.value || '',
     image: card.querySelector('[data-field="image"]')?.value || ''
@@ -906,6 +922,20 @@ document.addEventListener('input', (event) => {
 });
 
 document.addEventListener('change', async (event) => {
+  if (event.target.matches('[data-field="popup-image-file"]')) {
+    const file = event.target.files?.[0];
+    const card = event.target.closest('.home-section-editor-card');
+    if (!file || !card) return;
+    try {
+      const url = await uploadImage(file, 'home');
+      card.querySelector('[data-field="popup-image"]').value = url;
+      msg('Popup-Bild hochgeladen. Jetzt Startseiten-Kacheln speichern.');
+    } catch (error) {
+      msg('Fehler beim Popup-Bild: ' + error.message, true);
+    }
+    return;
+  }
+
   if (event.target.matches('#branding-logoFile')) {
     try {
       const file = event.target.files?.[0];
